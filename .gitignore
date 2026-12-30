@@ -1,0 +1,24 @@
+# Build outputs
+dist/
+obj/
+bin/
+*.exe
+*.pdb
+
+# Keep vendored WebView2 binaries & 3D assets required for building
+!lib/
+!lib/**
+!Assets3D/
+!Assets3D/**
+
+# Logs & temporary files
+*.log
+*.bak
+*.tmp
+portable.flag
+
+# IDE user settings
+*.user
+*.suo
+.vs/
+.vscode/

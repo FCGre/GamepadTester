@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3D Controller Viewer</title>
+<style>
+  :root {
+    --card-bg: #1e2330;
+    --card-bg-alt: #141822;
+    --card-border: rgba(255, 255, 255, 0.12);
+    --stage-bg: radial-gradient(ellipse at 50% 44%, var(--card-bg) 0%, var(--card-bg-alt) 100%);
+    --pill-bg: rgba(28, 33, 44, 0.78);
+    --pill-border: rgba(255, 255, 255, 0.14);
+    --pill-fg: #f4f6fa;
+    --pill-muted: #9aa3b2;
+    --accent: #60cdff;
+  }
+  body.light {
+    --card-bg: #f5f8fd;
+    --card-bg-alt: #e4ecf8;
+    --card-border: rgba(15, 23, 42, 0.14);
+    --stage-bg: radial-gradient(ellipse at 50% 44%, var(--card-bg) 0%, var(--card-bg-alt) 100%);
+    --pill-bg: rgba(255, 255, 255, 0.86);
+    --pill-border: rgba(15, 23, 42, 0.12);
+    --pill-fg: #18181b;
+    --pill-muted: #5a6475;
+    --accent: #005fb8;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--card-bg-alt);
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    user-select: none;
+  }
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border-radius: 8px;
+    border: 1px solid var(--card-border);
+    background: var(--stage-bg);
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    outline: none;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .hud-top-right {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+  }
+  .hud-top-left {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--pill-border);
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    font-size: 11.5px;
+    font-weight: 600;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  }
+  button.pill {
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  }
+  button.pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.pill:active { transform: translateY(1px); }
+  .badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  #loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pill-muted);
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+    z-index: 8;
+  }
+  /* Creative Credits Modal */
+  #creditsOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 12, 22, 0.68);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    animation: fadeInCredits 0.18s ease-out;
+  }
+  #creditsOverlay.open { display: flex; }
+  @keyframes fadeInCredits {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes shimmerText {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .credits-card {
+    position: relative;
+    width: min(410px, calc(100% - 28px));
+    padding: 20px 22px 16px;
+    border-radius: 14px;
+    background: linear-gradient(155deg, rgba(28, 35, 52, 0.94) 0%, rgba(16, 20, 32, 0.97) 100%);
+    border: 1px solid rgba(96, 205, 255, 0.28);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    color: #eef3fb;
+  }
+  body.light .credits-card {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 242, 252, 0.98) 100%);
+    border-color: rgba(0, 95, 184, 0.26);
+    color: #161b26;
+  }
+  .credits-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .credits-close:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .fcgre-hero {
+    text-align: center;
+    padding: 8px 0 14px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  body.light .fcgre-hero {
+    border-bottom-color: rgba(15, 23, 42, 0.10);
+  }
+  .fcgre-tag {
+    display: inline-block;
+    font-size: 9.5px;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.9;
+    margin-bottom: 4px;
+    font-weight: 700;
+  }
+  .fcgre-name {
+    font-family: "Consolas", "Segoe UI Black", "Segoe UI", sans-serif;
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: 7px;
+    padding-left: 7px;
+    line-height: 1.05;
+    background: linear-gradient(120deg, #60cdff 0%, #a78bfa 35%, #38bdf8 65%, #34d399 100%);
+    background-size: 240% 240%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmerText 5s ease infinite;
+    filter: drop-shadow(0 0 14px rgba(96, 205, 255, 0.35));
+  }
+  .fcgre-sub {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #a9b4c8;
+    font-weight: 600;
+  }
+  body.light .fcgre-sub { color: #526074; }
+  .credit-list {
+    display: grid;
+    gap: 7px;
+  }
+  .credit-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 11px;
+  }
+  body.light .credit-row {
+    background: rgba(15, 23, 42, 0.04);
+    border-color: rgba(15, 23, 42, 0.08);
+  }
+  .credit-role { color: var(--pill-muted); font-weight: 600; }
+  .credit-val { font-weight: 700; color: inherit; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage">
+  <div class="hud-top-left">
+    <div class="pill" id="modelBadge"><span class="badge-dot" id="badgeDot"></span><span id="badgeText">DualSense 3D</span></div>
+  </div>
+  <div class="hud-top-right">
+    <button class="pill" id="btnReset" title="Reset camera & gyro heading">&#8634;</button>
+    <button class="pill" id="btnSwap" title="Switch 3D model">Xbox</button>
+    <button class="pill" id="btn2D" title="Switch to 2D schematic">2D</button>
+  </div>
+  <div id="loading">Loading 3D model...</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { mergeVertices } from './vendor/utils/BufferGeometryUtils.js';
+
+function smoothMeshGeometry(geo) {
+  if (!geo) return geo;
+  try {
+    // Weld coincident vertices before recomputing normals to erase low-poly facet seams
+    const welded = mergeVertices(geo, 1e-4);
+    welded.computeVertexNormals();
+    return welded;
+  } catch (e) {
+    geo.computeVertexNormals();
+    return geo;
+  }
+}
+
+const DUALSENSE_BUTTONS = {
+  cross: 0, circle: 1, square: 2, triangle: 3,
+  l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9,
+  leftStick: 10, rightStick: 11, up: 12, down: 13, left: 14, right: 15,
+  ps: 16, touchpad: 17
+};
+
+const XBOX_BUTTONS = {
+  a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7,
+  view: 8, menu: 9, leftStick: 10, rightStick: 11, guide: 16
+};
+const XBOX_DPAD = { up: 12, down: 13, left: 14, right: 15 };
+
+// Quaternion complementary filter ported from src/lib/dualsenseOrientation.ts
+class DualSenseOrientation {
+  constructor() {
+    this.quaternion = new THREE.Quaternion();
+    this.levelGravity = new THREE.Vector3(0, 1, 0);
+    this.lastTime = null;
+    this.latestGravity = null;
+    this.initialized = false;
+  }
+  reset() {
+    this.quaternion.identity();
+    this.lastTime = null;
+    this.latestGravity = null;
+    this.initialized = false;
+  }
+  recenterHeading() {
+    if (this.latestGravity) {
+      this.quaternion.setFromUnitVectors(this.latestGravity, this.levelGravity);
+    } else {
+      this.quaternion.identity();
+    }
+  }
+  update(gyroDeg, accelG, timestampMs) {
+    const accel = new THREE.Vector3(accelG[0], accelG[1], accelG[2]);
+    const mag = accel.length();
+    const valid = mag > 0.72 && mag < 1.32;
+    if (valid) {
+      accel.divideScalar(mag);
+      this.latestGravity = accel.clone();
+      if (!this.initialized) {
+        this.quaternion.setFromUnitVectors(accel, this.levelGravity);
+        this.initialized = true;
+      }
+    }
+    const delta = this.lastTime === null ? 0 : Math.min(0.05, Math.max(0, (timestampMs - this.lastTime) / 1000));
+    this.lastTime = timestampMs;
+    if (!this.initialized || !delta) return;
+
+    const omega = new THREE.Vector3(gyroDeg[0], -gyroDeg[2], gyroDeg[1]);
+    const speed = omega.length();
+    if (speed > 0.08) {
+      const step = new THREE.Quaternion().setFromAxisAngle(
+        omega.clone().divideScalar(speed),
+        speed * Math.PI / 180 * delta
+      );
+      this.quaternion.multiply(step).normalize();
+    }
+    if (valid) {
+      const measuredInWorld = accel.clone().applyQuaternion(this.quaternion);
+      const correction = new THREE.Quaternion().setFromUnitVectors(measuredInWorld, this.levelGravity);
+      const target = correction.multiply(this.quaternion);
+      this.quaternion.slerp(target, 1 - Math.exp(-2 * delta)).normalize();
+    }
+  }
+}
+
+const stageEl = document.getElementById('stage');
+const loadingEl = document.getElementById('loading');
+const badgeText = document.getElementById('badgeText');
+const badgeDot = document.getElementById('badgeDot');
+const btnReset = document.getElementById('btnReset');
+const btnSwap = document.getElementById('btnSwap');
+const btn2D = document.getElementById('btn2D');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+stageEl.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.25, 100);
+const DEFAULT_CAM_POS = new THREE.Vector3(0, 1.45, 3.0);
+camera.position.copy(DEFAULT_CAM_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 1.4;
+controls.maxDistance = 7.5;
+controls.target.set(0, 0, 0);
+controls.update();
+
+// Studio lighting with HemisphereLight for sculpted DualSense white-shell curvature & PBR depth
+const hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x1d2538, 0.90);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+keyLight.position.set(2.8, 4.8, 5.8);
+const rimLight = new THREE.DirectionalLight(0x9cbfff, 1.55);
+rimLight.position.set(-4.2, 1.4, -2.5);
+const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.55);
+fillLight.position.set(0, -3.5, 3.2);
+scene.add(hemiLight, ambientLight, keyLight, rimLight, fillLight);
+
+// Offline procedural PMREM studio environment map (zero external HDR/EXR files)
+(function buildProceduralEnv() {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x1b2232);
+    const makePanel = (x, y, z, w, h, color, intensity) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide })
+      );
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      envScene.add(m);
+    };
+    makePanel(0, 6, 4, 8, 5, 0xffffff, 2.1);     // overhead softbox
+    makePanel(-6, 3, -1, 6, 4, 0xa8ccff, 1.6);  // cool left rim
+    makePanel(6, 2.5, 2, 5, 4, 0xfff5e6, 1.4);  // warm right fill
+    makePanel(0, -4, 3, 10, 4, 0x2a3550, 0.8);  // subtle floor bounce
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.55;
+    pmrem.dispose();
+  } catch (e) { }
+})();
+
+const poseGroup = new THREE.Group();
+scene.add(poseGroup);
+
+const loader = new GLTFLoader();
+const orientation = new DualSenseOrientation();
+const restingQuat = new THREE.Quaternion();
+
+let dsRig = null;
+let xboxRig = null;
+let activeModel = 'dualsense';
+let manualOverride = null;
+let currentState = {
+  connected: false,
+  model: 'dualsense',
+  lx: 0, ly: 0, rx: 0, ry: 0,
+  l2: 0, r2: 0,
+  btns: new Array(18).fill(0),
+  gyro: [0, 0, 0],
+  accel: [0, 1, 0],
+  hasGyro: false,
+  lightbar: '#168cff',
+  accent: '#60cdff',
+  lang: 'en'
+};
+
+function createStickGripBumpTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle concentric molded rubber texture rings on thumbstick cap
+  for (let y = 0; y < 256; y += 3) {
+    const shade = 110 + ((y % 6 === 0) ? 28 : -18);
+    ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+    ctx.fillRect(0, y, 256, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createShellStippleTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 256, 256);
+  let seed = 1337;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const v = 104 + Math.floor(rand() * 48);
+    ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
+function buildSmoothStickGeometry(origGeo) {
+  origGeo.computeBoundingBox();
+  const bb = origGeo.boundingBox;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  bb.getSize(size);
+  bb.getCenter(center);
+
+  // Realistic PS5 DualSense thumbstick cap proportions (slimmer rim & authentic concave top)
+  const r = Math.max(size.x, size.y) * 0.405;
+  const zMin = bb.min.z;
+  const zMax = bb.max.z - 0.015;
+  const h = Math.max(0.08, zMax - zMin);
+
+  const pts = [
+    new THREE.Vector2(0.0, zMin),
+    new THREE.Vector2(r * 0.54, zMin),
+    new THREE.Vector2(r * 0.50, zMin + h * 0.46),
+    new THREE.Vector2(r * 0.68, zMin + h * 0.60),
+    new THREE.Vector2(r * 0.94, zMin + h * 0.74),
+    new THREE.Vector2(r * 1.00, zMin + h * 0.86),
+    new THREE.Vector2(r * 0.97, zMax),
+    new THREE.Vector2(r * 0.86, zMax + h * 0.03),
+    new THREE.Vector2(r * 0.74, zMax + h * 0.01),
+    new THREE.Vector2(r * 0.62, zMax - h * 0.035),
+    new THREE.Vector2(r * 0.36, zMax - h * 0.055),
+    new THREE.Vector2(0.0, zMax - h * 0.06)
+  ];
+  const geo = new THREE.LatheGeometry(pts, 96);
+  geo.rotateX(Math.PI / 2);
+  geo.translate(center.x, center.y, 0);
+  geo.computeVertexNormals();
+  return { geo, r, zMax, center };
+}
+
+function addDualSenseSpeakerGrille(parent) {
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0x2d3340, transparent: true, opacity: 0.55 });
+  const dotGeo = new THREE.CircleGeometry(0.0085, 16);
+  // Crisp PS5 DualSense micro speaker grille dots above PS logo
+  for (let row = 0; row < 2; row++) {
+    const count = row === 0 ? 5 : 4;
+    const y = 0.215 - row * 0.032;
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * 0.036;
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.position.set(x, y, 1.084);
+      parent.add(dot);
+    }
+  }
+}
+
+function buildSmoothFaceButtonGeometry(origGeo) {
+  origGeo.computeBoundingBox();
+  const bb = origGeo.boundingBox;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  bb.getSize(size);
+  bb.getCenter(center);
+
+  // High-density 128-segment circular cap cleanly seated ABOVE the GLB socket (zero rim Z-fighting noise)
+  const r = Math.max(size.x, size.y) * 0.615;
+  const zMin = bb.min.z + 0.008;
+  const zMax = bb.max.z + 0.020;
+  const chamfer = r * 0.22;
+
+  const pts = [];
+  pts.push(new THREE.Vector2(r, zMin));
+  pts.push(new THREE.Vector2(r, zMax - chamfer));
+  for (let i = 1; i <= 14; i++) {
+    const a = (i / 14) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(
+      (r - chamfer) + Math.cos(a) * chamfer,
+      (zMax - chamfer) + Math.sin(a) * chamfer
+    ));
+  }
+  const topR = r - chamfer;
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8;
+    pts.push(new THREE.Vector2(
+      topR * (1 - t),
+      zMax + Math.sin(t * Math.PI / 2) * (r * 0.024)
+    ));
+  }
+
+  const geo = new THREE.LatheGeometry(pts, 128);
+  geo.rotateX(Math.PI / 2);
+  geo.translate(center.x, center.y, 0);
+  geo.computeVertexNormals();
+  return { geo, r, zMax: zMax + r * 0.024, center, zBase: zMin };
+}
+
+function buildSmoothDpadGeometry(origGeo, dirName) {
+  origGeo.computeBoundingBox();
+  const bb = origGeo.boundingBox;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  bb.getSize(size);
+  bb.getCenter(center);
+
+  const w = Math.max(size.x, size.y) * 0.46;
+  const h = Math.max(size.x, size.y) * 0.54;
+  const depth = Math.max(0.04, (bb.max.z - bb.min.z)) + 0.018;
+
+  // Rounded DualSense arrow-pentagon shape pointing toward -Y (down) by default
+  const s = new THREE.Shape();
+  s.moveTo(-w * 0.78, h * 0.82);
+  s.quadraticCurveTo(0, h * 0.96, w * 0.78, h * 0.82);
+  s.quadraticCurveTo(w * 0.96, h * 0.70, w * 0.94, h * 0.02);
+  s.quadraticCurveTo(w * 0.88, -h * 0.34, w * 0.16, -h * 0.92);
+  s.quadraticCurveTo(0, -h * 1.03, -w * 0.16, -h * 0.92);
+  s.quadraticCurveTo(-w * 0.88, -h * 0.34, -w * 0.94, h * 0.02);
+  s.quadraticCurveTo(-w * 0.96, h * 0.70, -w * 0.78, h * 0.82);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
+    bevelSize: 0.013,
+    bevelSegments: 10,
+    curveSegments: 48
+  });
+
+  if (dirName === 'down') geo.rotateZ(Math.PI);
+  else if (dirName === 'left') geo.rotateZ(Math.PI / 2);
+  else if (dirName === 'right') geo.rotateZ(-Math.PI / 2);
+
+  geo.translate(center.x, center.y, bb.min.z + 0.006);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildSmoothCapsuleButtonGeometry(origGeo) {
+  origGeo.computeBoundingBox();
+  const bb = origGeo.boundingBox;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  bb.getSize(size);
+  bb.getCenter(center);
+
+  const rx = Math.max(0.026, size.x * 0.44);
+  const ry = Math.max(0.055, size.y * 0.47);
+  const flatY = Math.max(0.01, ry - rx);
+  const depth = Math.max(0.03, (bb.max.z - bb.min.z)) + 0.012;
+
+  const s = new THREE.Shape();
+  s.absarc(0, flatY, rx, 0, Math.PI, false);
+  s.lineTo(-rx, -flatY);
+  s.absarc(0, -flatY, rx, Math.PI, Math.PI * 2, false);
+  s.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.013,
+    bevelSize: 0.011,
+    bevelSegments: 10,
+    curveSegments: 48
+  });
+  geo.translate(center.x, center.y, bb.min.z + 0.004);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildTaperedRibbon(curve, segments, widthStart, widthEnd) {
+  const pts = curve.getPoints(segments);
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const fwd = new THREE.Vector3(0, 0, 1);
+  const tangent = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    curve.getTangent(t, tangent);
+    side.crossVectors(tangent, fwd).normalize();
+    const w = THREE.MathUtils.lerp(widthStart, widthEnd, Math.pow(t, 0.85));
+    const p = pts[i];
+    positions.push(p.x - side.x * w, p.y - side.y * w, p.z);
+    positions.push(p.x + side.x * w, p.y + side.y * w, p.z);
+    uvs.push(0, t, 1, t);
+    if (i < segments) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function addDualSenseTrimAndLightbar(parent) {
+  // Real PS5 DualSense tapered LED diffuser lightbar tucked inside the angled touchpad gap
+  const lbMat = new THREE.MeshBasicMaterial({
+    color: 0x2596ff,
+    transparent: true,
+    opacity: 0.96,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  const lbGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x2596ff,
+    transparent: true,
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  // Soft recessed dark trough directly beneath each LED strip for realistic depth
+  const troughMat = new THREE.MeshBasicMaterial({
+    color: 0x0b0f17,
+    transparent: true,
+    opacity: 0.82,
+    side: THREE.DoubleSide
+  });
+
+  const makeLightStrip = (side) => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.616, 0.955, 1.044),
+      new THREE.Vector3(side * 0.602, 0.720, 1.084),
+      new THREE.Vector3(side * 0.580, 0.515, 1.089),
+      new THREE.Vector3(side * 0.548, 0.368, 1.085)
+    ]);
+    const g = new THREE.Group();
+    const trough = new THREE.Mesh(buildTaperedRibbon(curve, 36, 0.017, 0.008), troughMat);
+    trough.position.z = -0.002;
+    const core = new THREE.Mesh(buildTaperedRibbon(curve, 36, 0.0095, 0.0042), lbMat);
+    core.position.z = 0.002;
+    const glow = new THREE.Mesh(buildTaperedRibbon(curve, 36, 0.028, 0.014), lbGlowMat);
+    glow.position.z = 0.004;
+    g.add(trough, core, glow);
+    return g;
+  };
+  parent.add(makeLightStrip(-1), makeLightStrip(1));
+
+  // Crisp hairline matte-black DualSense parting grooves (never bulky tubes)
+  const seamMat = new THREE.MeshStandardMaterial({
+    color: 0x11151d,
+    roughness: 0.55,
+    metalness: 0.14
+  });
+  const makeGripSeam = (side) => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.630, 0.952, 1.040),
+      new THREE.Vector3(side * 0.614, 0.715, 1.080),
+      new THREE.Vector3(side * 0.590, 0.505, 1.086),
+      new THREE.Vector3(side * 0.558, 0.358, 1.082),
+      new THREE.Vector3(side * 0.710, 0.188, 1.054),
+      new THREE.Vector3(side * 0.905, -0.045, 1.008),
+      new THREE.Vector3(side * 1.010, -0.265, 0.956)
+    ]);
+    return new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.0052, 12, false), seamMat);
+  };
+  parent.add(makeGripSeam(-1), makeGripSeam(1));
+
+  // Clean hairline lower touchpad border arch connecting left & right seams
+  const archCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.558, 0.358, 1.082),
+    new THREE.Vector3(-0.260, 0.335, 1.092),
+    new THREE.Vector3(0.0, 0.331, 1.094),
+    new THREE.Vector3(0.260, 0.335, 1.092),
+    new THREE.Vector3(0.558, 0.358, 1.082)
+  ]);
+  parent.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 48, 0.0050, 12, false), seamMat));
+
+  // Subtle Player 1 white LED indicator bar centered below touchpad edge
+  const pLedMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.92 });
+  const pLed = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.0095), pLedMat);
+  pLed.position.set(0.0, 0.286, 1.090);
+  parent.add(pLed);
+
+  // Smooth 96-segment recessed circular shadow bezels around both analog stick wells
+  const wellMat = new THREE.MeshBasicMaterial({ color: 0x0b0e14, transparent: true, opacity: 0.36, side: THREE.DoubleSide });
+  const wellGeo = new THREE.RingGeometry(0.185, 0.228, 96);
+  const wellL = new THREE.Mesh(wellGeo, wellMat);
+  wellL.position.set(-0.511, 0.013, 1.062);
+  const wellR = new THREE.Mesh(wellGeo, wellMat);
+  wellR.position.set(0.511, 0.013, 1.062);
+  parent.add(wellL, wellR);
+
+  // Subtle DualSense Create (3-ray burst) & Options (3-line) micro-labels next to pill buttons
+  const icoMat = new THREE.MeshBasicMaterial({ color: 0x3a4252, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+  const optGrp = new THREE.Group();
+  optGrp.position.set(0.743, 0.905, 1.078);
+  for (let i = -1; i <= 1; i++) {
+    const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.0085), icoMat);
+    ln.position.y = i * 0.019;
+    optGrp.add(ln);
+  }
+  parent.add(optGrp);
+
+  const crGrp = new THREE.Group();
+  crGrp.position.set(-0.743, 0.905, 1.078);
+  [-0.55, 0, 0.55].forEach((ang) => {
+    const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.0085, 0.044), icoMat);
+    ray.position.set(Math.sin(ang) * 0.018, Math.cos(ang) * 0.016 - 0.008, 0);
+    ray.rotation.z = -ang;
+    crGrp.add(ray);
+  });
+  parent.add(crGrp);
+
+  return { lbMat, lbGlowMat, seamMat };
+}
+
+function addFaceSymbolsToDualSense(dsControls) {
+  const colors = { cross: 0x6ea8ff, circle: 0xff6b82, square: 0xe28be8, triangle: 0x5be0c2 };
+  const s = 0.044;
+  const t = 0.0085;
+  for (const c of dsControls) {
+    const name = c.mesh.name;
+    if (!(name in colors)) continue;
+    const z = (c.symbolZ !== undefined ? c.symbolZ : 0.062) + 0.008;
+    const cx = c.symbolCenter ? c.symbolCenter.x : 0;
+    const cy = c.symbolCenter ? c.symbolCenter.y : 0;
+    const mat = new THREE.MeshBasicMaterial({
+      color: colors[name],
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    const grp = new THREE.Group();
+    grp.position.set(cx, cy, z);
+
+    if (name === 'circle') {
+      const m = new THREE.Mesh(new THREE.RingGeometry(s - t, s + t * 0.15, 96), mat);
+      grp.add(m);
+    } else if (name === 'triangle') {
+      const shape = new THREE.Shape();
+      const h = s * 1.05;
+      shape.moveTo(0, h);
+      shape.lineTo(-h * 0.92, -h * 0.72);
+      shape.lineTo(h * 0.92, -h * 0.72);
+      shape.closePath();
+      const hole = new THREE.Path();
+      const ih = h - t * 1.85;
+      hole.moveTo(0, ih + t * 0.35);
+      hole.lineTo(-ih * 0.88, -ih * 0.65);
+      hole.lineTo(ih * 0.88, -ih * 0.65);
+      hole.closePath();
+      shape.holes.push(hole);
+      grp.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), mat));
+    } else if (name === 'square') {
+      const sq = new THREE.Shape();
+      const q = s * 0.86;
+      sq.moveTo(-q, -q); sq.lineTo(q, -q); sq.lineTo(q, q); sq.lineTo(-q, q); sq.closePath();
+      const hq = q - t * 1.1;
+      const hole = new THREE.Path();
+      hole.moveTo(-hq, -hq); hole.lineTo(-hq, hq); hole.lineTo(hq, hq); hole.lineTo(hq, -hq); hole.closePath();
+      sq.holes.push(hole);
+      grp.add(new THREE.Mesh(new THREE.ShapeGeometry(sq), mat));
+    } else if (name === 'cross') {
+      const bar = new THREE.PlaneGeometry(s * 2.15, t * 1.15);
+      const b1 = new THREE.Mesh(bar, mat);
+      b1.rotation.z = Math.PI / 4;
+      const b2 = new THREE.Mesh(bar, mat);
+      b2.rotation.z = -Math.PI / 4;
+      grp.add(b1, b2);
+    }
+    c.mesh.add(grp);
+  }
+}
+
+function addXboxHighlight(material, highlight, directions) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.inputHighlight = highlight;
+    shader.uniforms.inputHighlightColor = { value: new THREE.Color('#22c55e').multiplyScalar(1.8) };
+    let amount = 'inputHighlight';
+    if (directions) {
+      for (const dir of Object.keys(XBOX_DPAD)) {
+        shader.uniforms['input_' + dir] = directions[dir];
+      }
+      shader.vertexShader = ('varying vec2 inputDpadPosition;\n' + shader.vertexShader)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ninputDpadPosition = position.xy;');
+      shader.fragmentShader = (
+        'varying vec2 inputDpadPosition;\nuniform float input_up, input_down, input_left, input_right;\n' +
+        shader.fragmentShader
+      );
+      amount = '(abs(inputDpadPosition.x) > abs(inputDpadPosition.y) ? (inputDpadPosition.x > 0.0 ? input_right : input_left) : (inputDpadPosition.y > 0.0 ? input_up : input_down))';
+    }
+    shader.fragmentShader = ('uniform float inputHighlight;\nuniform vec3 inputHighlightColor;\n' + shader.fragmentShader)
+      .replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, inputHighlightColor, ' + amount + ');');
+  };
+  material.customProgramCacheKey = () => directions ? 'xbox-dpad-highlight-v1' : 'xbox-input-highlight-v1';
+}
+
+function loadDualSense() {
+  return new Promise((resolve, reject) => {
+    loader.load('./dualsense-animated.glb', (gltf) => {
+      const wrapper = new THREE.Group();
+      wrapper.position.set(0, 0, -0.35);
+      const model = gltf.scene;
+      wrapper.add(model);
+
+      const dsControls = [];
+      const bodyMats = [];
+      const faceNames = { cross: 1, circle: 1, square: 1, triangle: 1 };
+      const dpadNames = { up: 1, down: 1, left: 1, right: 1 };
+      const stickBump = createStickGripBumpTexture();
+      const shellBump = createShellStippleTexture();
+      model.traverse((obj) => {
+        if (!obj.isMesh || !obj.material || !obj.material.isMeshStandardMaterial) return;
+        obj.material = obj.material.clone();
+
+        let symbolZ;
+        let symbolCenter;
+        if (obj.name === 'leftStick' || obj.name === 'rightStick') {
+          const built = buildSmoothStickGeometry(obj.geometry);
+          obj.geometry = built.geo;
+          obj.material.color.set('#1c2028');
+          obj.material.roughness = 0.78;
+          obj.material.metalness = 0.06;
+          obj.material.bumpMap = stickBump;
+          obj.material.bumpScale = 0.008;
+        } else if (obj.name in faceNames) {
+          const built = buildSmoothFaceButtonGeometry(obj.geometry);
+          obj.geometry = built.geo;
+          symbolZ = built.zMax;
+          symbolCenter = built.center;
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: '#f5f7fb',
+            roughness: 0.09,
+            metalness: 0.03,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            reflectivity: 0.92,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+          });
+        } else if (obj.name === 'l1' || obj.name === 'r1' || obj.name === 'l2' || obj.name === 'r2') {
+          if (obj.geometry) obj.geometry = smoothMeshGeometry(obj.geometry);
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: '#1b202b',
+            roughness: 0.28,
+            metalness: 0.16,
+            clearcoat: 0.45,
+            clearcoatRoughness: 0.20
+          });
+        } else if (obj.name in dpadNames) {
+          obj.geometry = buildSmoothDpadGeometry(obj.geometry, obj.name);
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: '#1c212c',
+            roughness: 0.26,
+            metalness: 0.18,
+            clearcoat: 0.65,
+            clearcoatRoughness: 0.18
+          });
+        } else if (obj.name === 'create' || obj.name === 'options') {
+          obj.geometry = buildSmoothCapsuleButtonGeometry(obj.geometry);
+          obj.material.color.set('#202531');
+          obj.material.roughness = 0.34;
+          obj.material.metalness = 0.14;
+        } else {
+          if (obj.geometry) {
+            obj.geometry = smoothMeshGeometry(obj.geometry);
+          }
+          if (obj.name === 'touchpad') {
+            obj.material.color.set('#e7ebf2');
+            obj.material.roughness = 0.56;
+            obj.material.metalness = 0.03;
+            obj.material.bumpMap = shellBump;
+            obj.material.bumpScale = 0.0016;
+          } else if (obj.name === 'shell') {
+            obj.material.color.set('#edf0f6');
+            obj.material.roughness = 0.54;
+            obj.material.metalness = 0.04;
+            obj.material.bumpMap = shellBump;
+            obj.material.bumpScale = 0.0018;
+          }
+        }
+
+        if (obj.name in DUALSENSE_BUTTONS) {
+          obj.material.emissive.set('#168cff');
+          obj.material.emissiveIntensity = 0;
+          dsControls.push({ mesh: obj, origin: obj.position.clone(), material: obj.material, pressure: 0, symbolZ, symbolCenter });
+        } else {
+          bodyMats.push({ mat: obj.material, baseColor: obj.material.color.clone() });
+        }
+      });
+      addFaceSymbolsToDualSense(dsControls);
+      addDualSenseSpeakerGrille(model);
+      const trim = addDualSenseTrimAndLightbar(model);
+      resolve({ root: wrapper, controls: dsControls, bodyMats, lbMat: trim.lbMat, lbGlowMat: trim.lbGlowMat });
+    }, undefined, reject);
+  });
+}
+
+function loadXbox() {
+  return new Promise((resolve, reject) => {
+    loader.load('./xbox-elite-animated.gltf', (gltf) => {
+      const model = gltf.scene;
+      const dpad = model.getObjectByName('dpad');
+      const xbControls = [];
+      const directions = {};
+      const xbStickBump = createStickGripBumpTexture();
+
+      for (const name of Object.keys(XBOX_BUTTONS)) {
+        const obj = model.getObjectByName(name);
+        if (!obj) continue;
+        const highlights = [];
+        const isStick = name.endsWith('Stick');
+        const isFace = (name === 'a' || name === 'b' || name === 'x' || name === 'y');
+        obj.traverse((child) => {
+          if (!child.isMesh) return;
+          const origs = Array.isArray(child.material) ? child.material : [child.material];
+          const clones = origs.map((orig) => {
+            if (!orig || !orig.isMeshStandardMaterial) return orig;
+            const mat = orig.clone();
+            if (isStick) {
+              mat.bumpMap = xbStickBump;
+              mat.bumpScale = 0.006;
+              mat.roughness = Math.max(0.62, mat.roughness);
+            } else if (isFace) {
+              mat.roughness = Math.min(0.24, mat.roughness);
+              mat.metalness = Math.max(0.12, mat.metalness);
+            }
+            const h = { value: 0 };
+            addXboxHighlight(mat, h);
+            highlights.push(h);
+            return mat;
+          });
+          child.material = Array.isArray(child.material) ? clones : clones[0];
+        });
+        xbControls.push({ object: obj, origin: obj.position.clone(), pressure: 0, highlights });
+      }
+      if (dpad) {
+        for (const dir of Object.keys(XBOX_DPAD)) {
+          const sector = dpad.getObjectByName('dpad_' + dir);
+          if (!sector || !sector.isMesh || !sector.material || !sector.material.isMeshStandardMaterial) continue;
+          const mat = sector.material.clone();
+          const h = { value: 0 };
+          sector.material = mat;
+          addXboxHighlight(mat, h, directions);
+          directions[dir] = h;
+        }
+      }
+      resolve({ root: model, controls: xbControls, dpad, dpadOrigin: dpad ? dpad.position.clone() : new THREE.Vector3(), directions });
+    }, undefined, reject);
+  });
+}
+
+function applyModelVisibility(kind) {
+  activeModel = kind;
+  const wantXbox = (kind === 'xbox');
+  if (dsRig) dsRig.root.visible = !wantXbox;
+  if (xboxRig) xboxRig.root.visible = wantXbox;
+
+  if (dsRig && !wantXbox) {
+    // Subtle dark charcoal tint when displaying DualShock 4
+    const isDs4 = (kind === 'ds4');
+    for (const bm of dsRig.bodyMats) {
+      if (isDs4) {
+        bm.mat.color.copy(bm.baseColor).multiplyScalar(0.32);
+      } else {
+        bm.mat.color.copy(bm.baseColor);
+      }
+    }
+  }
+
+  const isFa = currentState.lang === 'fa';
+  if (wantXbox) {
+    badgeText.textContent = 'Xbox Elite 3D';
+    btnSwap.dir = isFa ? 'rtl' : 'ltr';
+    btnSwap.textContent = isFa ? 'مدل PS5' : 'PS5 Model';
+  } else {
+    badgeText.textContent = (kind === 'ds4') ? 'DualShock 4 3D' : 'DualSense 3D';
+    btnSwap.dir = isFa ? 'rtl' : 'ltr';
+    btnSwap.textContent = isFa ? 'مدل Xbox' : 'Xbox Model';
+  }
+}
+
+function animateDualSense(delta) {
+  if (!dsRig) return;
+  const blend = 1 - Math.exp(-35 * Math.min(delta, 0.1));
+  const glowColor = currentState.lightbar || '#168cff';
+  if (dsRig.lbMat) dsRig.lbMat.color.set(glowColor);
+  if (dsRig.lbGlowMat) dsRig.lbGlowMat.color.set(glowColor);
+  for (const c of dsRig.controls) {
+    const idx = DUALSENSE_BUTTONS[c.mesh.name];
+    const isTrig = (c.mesh.name === 'l2' || c.mesh.name === 'r2');
+    const target = isTrig
+      ? (c.mesh.name === 'l2' ? currentState.l2 : currentState.r2)
+      : (currentState.btns[idx] ? 1 : 0);
+    c.pressure = THREE.MathUtils.lerp(c.pressure, Math.max(0, Math.min(1, target)), blend);
+    const p = c.pressure;
+    c.mesh.position.copy(c.origin);
+    c.material.emissive.set(glowColor);
+
+    if (c.mesh.name.endsWith('Stick')) {
+      const left = c.mesh.name === 'leftStick';
+      const x = left ? currentState.lx : currentState.rx;
+      const y = left ? currentState.ly : currentState.ry;
+      c.mesh.rotation.x = THREE.MathUtils.lerp(c.mesh.rotation.x, y * 0.35, blend);
+      c.mesh.rotation.y = THREE.MathUtils.lerp(c.mesh.rotation.y, x * 0.35, blend);
+      c.mesh.position.z -= 0.035 * p;
+      c.material.emissiveIntensity = Math.max(p, Math.hypot(x, y) * 0.35);
+    } else {
+      c.mesh.rotation.x = isTrig ? -0.45 * p : 0;
+      if (!isTrig) {
+        if (c.mesh.name === 'l1' || c.mesh.name === 'r1') c.mesh.position.y -= 0.035 * p;
+        else c.mesh.position.z -= 0.025 * p;
+      }
+      c.material.emissiveIntensity = isTrig ? (p * p * 1.15) : (p * 0.85);
+    }
+  }
+}
+
+function animateXbox(delta) {
+  if (!xboxRig) return;
+  const blend = 1 - Math.exp(-35 * Math.min(delta, 0.1));
+  for (const c of xboxRig.controls) {
+    const idx = XBOX_BUTTONS[c.object.name];
+    const isTrig = (c.object.name === 'lt' || c.object.name === 'rt');
+    const target = isTrig
+      ? (c.object.name === 'lt' ? currentState.l2 : currentState.r2)
+      : (currentState.btns[idx] ? 1 : 0);
+    c.pressure = THREE.MathUtils.lerp(c.pressure, Math.max(0, Math.min(1, target)), blend);
+    const p = c.pressure;
+    let hi = p;
+    c.object.position.copy(c.origin);
+
+    if (c.object.name.endsWith('Stick')) {
+      const left = c.object.name === 'leftStick';
+      const x = left ? currentState.lx : currentState.rx;
+      const y = left ? currentState.ly : currentState.ry;
+      c.object.rotation.x = THREE.MathUtils.lerp(c.object.rotation.x, y * 0.30, blend);
+      c.object.rotation.y = THREE.MathUtils.lerp(c.object.rotation.y, x * 0.30, blend);
+      c.object.position.z -= 0.025 * p;
+      hi = Math.max(p, Math.min(1, Math.hypot(x, y)) * 0.45);
+    } else if (isTrig) {
+      c.object.rotation.x = -0.4 * p;
+    } else if (c.object.name === 'lb' || c.object.name === 'rb') {
+      c.object.position.y -= 0.025 * p;
+    } else {
+      c.object.position.z -= 0.02 * p;
+    }
+    for (const u of c.highlights) u.value = hi;
+  }
+  if (xboxRig.dpad) {
+    for (const [dir, idx] of Object.entries(XBOX_DPAD)) {
+      const h = xboxRig.directions[dir];
+      if (h) h.value = THREE.MathUtils.lerp(h.value, currentState.btns[idx] ? 1 : 0, blend);
+    }
+    const up = xboxRig.directions.up ? xboxRig.directions.up.value : 0;
+    const dn = xboxRig.directions.down ? xboxRig.directions.down.value : 0;
+    const lt = xboxRig.directions.left ? xboxRig.directions.left.value : 0;
+    const rt = xboxRig.directions.right ? xboxRig.directions.right.value : 0;
+    xboxRig.dpad.rotation.x = (dn - up) * 0.12;
+    xboxRig.dpad.rotation.y = (rt - lt) * 0.12;
+    xboxRig.dpad.position.copy(xboxRig.dpadOrigin);
+    xboxRig.dpad.position.z -= Math.max(up, dn, lt, rt) * 0.012;
+  }
+}
+
+function postHost(obj) {
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.postMessage(obj);
+  }
+}
+
+function applyHostTheme(msg) {
+  if (msg.theme) document.body.classList.toggle('light', msg.theme === 'light');
+  if (msg.accent) document.documentElement.style.setProperty('--accent', msg.accent);
+  if (msg.bgCard) document.documentElement.style.setProperty('--card-bg', msg.bgCard);
+  if (msg.bgCardAlt) document.documentElement.style.setProperty('--card-bg-alt', msg.bgCardAlt);
+  if (msg.border) document.documentElement.style.setProperty('--card-border', msg.border);
+}
+
+function resetCameraView() {
+  orientation.recenterHeading();
+  camera.position.copy(DEFAULT_CAM_POS);
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+btnReset.addEventListener('click', resetCameraView);
+
+btnSwap.addEventListener('click', () => {
+  const next = activeModel === 'xbox' ? 'dualsense' : 'xbox';
+  manualOverride = next;
+  applyModelVisibility(next);
+});
+
+btn2D.addEventListener('click', () => {
+  postHost({ type: 'switch2d' });
+});
+
+function handleMessage(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'setActive') {
+    setRenderActive(!!msg.active);
+    return;
+  }
+  if (msg.type === 'recenter') {
+    resetCameraView();
+    return;
+  }
+  if (msg.type === 'setTheme') {
+    applyHostTheme(msg);
+    if (msg.lang) currentState.lang = msg.lang;
+    applyModelVisibility(activeModel);
+    return;
+  }
+  if (msg.type === 'state') {
+    currentState = msg;
+    applyHostTheme(msg);
+    const dotCol = msg.dot || msg.lightbar;
+    if (dotCol) {
+      badgeDot.style.background = dotCol;
+      badgeDot.style.boxShadow = '0 0 8px ' + dotCol;
+    }
+
+    const desired = manualOverride || msg.model || 'dualsense';
+    if (desired !== activeModel) applyModelVisibility(desired);
+
+    if (msg.connected && msg.hasGyro && (msg.model === 'dualsense' || msg.model === 'ds4')) {
+      orientation.update(msg.gyro, msg.accel, msg.ts || performance.now());
+    } else if (!msg.connected) {
+      orientation.reset();
+    }
+  }
+}
+
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener('message', (ev) => {
+    const data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+    handleMessage(data);
+  });
+}
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+});
+
+const clock = new THREE.Clock();
+let idlePhase = 0;
+let renderActive = true;
+let rafId = 0;
+
+function setRenderActive(active) {
+  const want = !!active && !document.hidden;
+  if (want === renderActive) return;
+  renderActive = want;
+  if (renderActive) {
+    clock.getDelta(); // discard paused time jump
+    if (!rafId) rafId = requestAnimationFrame(renderLoop);
+  } else if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  setRenderActive(!document.hidden);
+});
+
+function renderLoop() {
+  if (!renderActive) { rafId = 0; return; }
+  rafId = requestAnimationFrame(renderLoop);
+  const delta = Math.min(0.1, clock.getDelta());
+  idlePhase += delta;
+  controls.update();
+
+  const useGyro = currentState.connected && currentState.hasGyro && (activeModel === 'dualsense' || activeModel === 'ds4');
+  if (useGyro) {
+    poseGroup.quaternion.slerp(orientation.quaternion, 1 - Math.exp(-18 * delta));
+  } else if (!currentState.connected) {
+    const qIdle = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      Math.sin(idlePhase * 0.7) * 0.04,
+      Math.sin(idlePhase * 0.45) * 0.14,
+      0
+    ));
+    poseGroup.quaternion.slerp(qIdle, 1 - Math.exp(-8 * delta));
+  } else {
+    poseGroup.quaternion.slerp(restingQuat, 1 - Math.exp(-18 * delta));
+  }
+
+  if (activeModel === 'xbox') animateXbox(delta);
+  else animateDualSense(delta);
+
+  renderer.render(scene, camera);
+}
+
+Promise.all([loadDualSense(), loadXbox()]).then(([ds, xb]) => {
+  dsRig = ds;
+  xboxRig = xb;
+  poseGroup.add(dsRig.root);
+  poseGroup.add(xboxRig.root);
+  applyModelVisibility('dualsense');
+  loadingEl.style.display = 'none';
+  postHost({ type: 'ready' });
+  renderLoop();
+}).catch((err) => {
+  loadingEl.textContent = '3D load error: ' + (err && err.message ? err.message : err);
+  console.error(err);
+});
+</script>
+</body>
+</html>

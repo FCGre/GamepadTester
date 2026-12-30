@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
+    <ProductVersion>8.0.30703</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{7A2F5B14-6E2E-4C11-9D31-8E6A4C2B9012}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>GamepadTesterOffline</RootNamespace>
+    <AssemblyName>GamepadTester</AssemblyName>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x86' ">
+    <PlatformTarget>x86</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x86' ">
+    <PlatformTarget>x86</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>dist\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>lib\WebView2\Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.WinForms">
+      <HintPath>lib\WebView2\Microsoft.Web.WebView2.WinForms.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="MainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.Layout.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Models\ControllerState.cs" />
+    <Compile Include="Core\StickMetricsEngine.cs" />
+    <Compile Include="Core\PollingMetricsEngine.cs" />
+    <Compile Include="Core\ButtonChatterEngine.cs" />
+    <Compile Include="Core\ControllerHealthScorer.cs" />
+    <Compile Include="Core\LocalizationStrings.cs" />
+    <Compile Include="Core\DiagnosticsSession.cs" />
+    <Compile Include="Core\SystemCaps.cs" />
+    <Compile Include="Core\AppPaths.cs" />
+    <Compile Include="Core\AtomicFile.cs" />
+    <Compile Include="Core\SnapshotTripleBuffer.cs" />
+    <Compile Include="Core\Controller3DOrientation.cs" />
+    <Compile Include="Backends\AppLogger.cs" />
+    <Compile Include="Backends\AppSettings.cs" />
+    <Compile Include="Backends\NativeMethods.cs" />
+    <Compile Include="Backends\NativeMethods.Hid.cs" />
+    <Compile Include="Backends\NativeMethods.Input.cs" />
+    <Compile Include="Backends\OverlappedHidReader.cs" />
+    <Compile Include="Backends\IGamepadBackend.cs" />
+    <Compile Include="Backends\HidDeviceEnumerator.cs" />
+    <Compile Include="Backends\SonyProtocolParsers.cs" />
+    <Compile Include="Backends\SonyFeatureAndOutputHelper.cs" />
+    <Compile Include="Backends\SonyHidController.cs" />
+    <Compile Include="Backends\GenericHidController.cs" />
+    <Compile Include="Backends\XInputPoller.cs" />
+    <Compile Include="Backends\WinMmPoller.cs" />
+    <Compile Include="Backends\FallbackGamepadPoller.cs" />
+    <Compile Include="Backends\GamepadManager.cs" />
+    <Compile Include="Backends\XboxTriggerRumble.cs" />
+    <Compile Include="Backends\CoreAudioBridge.cs" />
+    <Compile Include="Backends\AudioTester.cs" />
+    <Compile Include="Backends\ShopHistoryLogger.cs" />
+    <Compile Include="Backends\ReportExporter.cs" />
+    <Compile Include="UI\Theme.cs" />
+    <Compile Include="UI\Theme.Palettes.cs" />
+    <Compile Include="UI\Theme.Fonts.cs" />
+    <Compile Include="UI\GamepadIconRenderer.cs" />
+    <Compile Include="UI\AlertBannerControl.cs" />
+    <Compile Include="UI\TelemetryCoordinator.cs" />
+    <Compile Include="UI\WindowActions.cs" />
+    <Compile Include="UI\ViewContracts.cs" />
+    <Compile Include="UI\DarkSlider.cs" />
+    <Compile Include="UI\DarkButton.cs" />
+    <Compile Include="UI\DarkToggle.cs" />
+    <Compile Include="UI\DarkComboBox.cs" />
+    <Compile Include="UI\ControllerCanvas.cs" />
+    <Compile Include="UI\ControllerCanvas.Renderers.cs" />
+    <Compile Include="UI\Controller3DHost.cs" />
+    <Compile Include="UI\CreditsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="UI\WindowTitleBarControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\HeaderBarControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\StickLabControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\DiagnosticsTabHost.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\HardwareLabControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\StickAnalyzerPanel.cs" />
+    <Compile Include="UI\TouchAndImuControl.cs" />
+    <Compile Include="UI\ButtonChecklistControl.cs" />
+    <Compile Include="UI\DeviceInfoControl.cs" />
+    <Compile Include="UI\ProLabCardRenderers.cs" />
+    <Compile Include="UI\ProLabControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\Vazir.ttf">
+      <LogicalName>GamepadTesterOffline.Fonts.Vazir.ttf</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Fonts\Alexandria-Regular.ttf">
+      <LogicalName>GamepadTesterOffline.Fonts.Alexandria-Regular.ttf</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Fonts\Alexandria-Bold.ttf">
+      <LogicalName>GamepadTesterOffline.Fonts.Alexandria-Bold.ttf</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Fonts\SourceCodePro-Regular.ttf">
+      <LogicalName>GamepadTesterOffline.Fonts.SourceCodePro-Regular.ttf</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+    <None Include="app.manifest" />
+    <Content Include="Assets\app.ico" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
